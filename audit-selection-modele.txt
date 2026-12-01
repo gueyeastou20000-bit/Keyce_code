@@ -1,0 +1,250 @@
+﻿
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:60:        
+IReadOnlyList<AiToolDefinition>? tools = null)
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:61:    {
+> src\KEYCE_KODER.AI\OllamaChatClient.cs:62:        var result 
+= await SendChatAsync(
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:63:            model,
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:64:            
+messages,
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:65:            
+thinkingEnabled,
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:71:    }
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:72:
+> src\KEYCE_KODER.AI\OllamaChatClient.cs:73:    public async 
+Task<AiChatResult> SendChatAsync(
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:74:        string 
+model,
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:75:        
+IReadOnlyList<AiChatMessage> messages,
+  src\KEYCE_KODER.AI\OllamaChatClient.cs:76:        bool 
+thinkingEnabled = false,
+  src\KEYCE_KODER.App\Pdf\PdfEditor.cs:72:    public static 
+PdfEdit InsertBlankPageAfter(int index) => document =>
+  src\KEYCE_KODER.App\Pdf\PdfEditor.cs:73:    {
+> src\KEYCE_KODER.App\Pdf\PdfEditor.cs:74:        PdfPage 
+model = document.Pages[index];
+  src\KEYCE_KODER.App\Pdf\PdfEditor.cs:75:        PdfPage 
+blank = document.InsertPage(index + 1);
+  src\KEYCE_KODER.App\Pdf\PdfEditor.cs:76:        blank.Width 
+= model.Width;
+  src\KEYCE_KODER.App\Pdf\PdfEditor.cs:77:        blank.Height 
+= model.Height;
+  src\KEYCE_KODER.App\Services\AppSettings.cs:100:
+  src\KEYCE_KODER.App\Services\AppSettings.cs:101:    // 7. 
+Intelligence Artificielle
+> src\KEYCE_KODER.App\Services\AppSettings.cs:102:    public 
+string AiModel { get; set; } = "qwen3.5:latest";
+  src\KEYCE_KODER.App\Services\AppSettings.cs:103:    public 
+bool AiThinkingEnabled { get; set; } = false;
+  src\KEYCE_KODER.App\Services\AppSettings.cs:104:    public 
+int AiContextSize { get; set; } = 4096;
+  src\KEYCE_KODER.App\Services\AppSettings.cs:105:
+  src\KEYCE_KODER.App\Services\AppSettings.cs:131:             
+   if (loaded != null)
+  src\KEYCE_KODER.App\Services\AppSettings.cs:132:             
+   {
+> src\KEYCE_KODER.App\Services\AppSettings.cs:133:             
+       if (loaded.AiModel == "Gemini 1.5 Pro")
+  src\KEYCE_KODER.App\Services\AppSettings.cs:134:             
+       {
+> src\KEYCE_KODER.App\Services\AppSettings.cs:135:             
+           loaded.AiModel = "qwen3.5:latest";
+  src\KEYCE_KODER.App\Services\AppSettings.cs:136:             
+           loaded.Save();
+  src\KEYCE_KODER.App\Services\AppSettings.cs:137:             
+       }
+  src\KEYCE_KODER.App\Services\AppSettings.cs:138:
+  src\KEYCE_KODER.App\Views\AiPanel.cs:292:                
+_modelSelector.Items.Add(m);
+  src\KEYCE_KODER.App\Views\AiPanel.cs:293:
+> src\KEYCE_KODER.App\Views\AiPanel.cs:294:            
+_modelSelector.SelectedItem = fallbackModels.FirstOrDefault(m 
+=> m == AppSettings.Current.AiModel) ?? fallbackModels[0];
+  src\KEYCE_KODER.App\Views\AiPanel.cs:295:            
+_modelSelector.Height    = 26;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:296:            
+_modelSelector.FontSize  = 11;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:297:            
+_modelSelector.Margin    = new Thickness(0, 0, 8, 0);
+  src\KEYCE_KODER.App\Views\AiPanel.cs:332:                if 
+(_modelSelector.SelectedItem is string m)
+  src\KEYCE_KODER.App\Views\AiPanel.cs:333:                {
+> src\KEYCE_KODER.App\Views\AiPanel.cs:334:                    
+AppSettings.Current.AiModel = m;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:335:                    
+AppSettings.Current.Save();
+  src\KEYCE_KODER.App\Views\AiPanel.cs:336:                    
+ConversationSettingsChanged?.Invoke(_currentMode, m);
+  src\KEYCE_KODER.App\Views\AiPanel.cs:337:                }
+  src\KEYCE_KODER.App\Views\AiPanel.cs:345:        public void 
+SetAvailableModels(
+  src\KEYCE_KODER.App\Views\AiPanel.cs:346:            
+IReadOnlyList<string>? models,
+> src\KEYCE_KODER.App\Views\AiPanel.cs:347:            string? 
+selectedModel = null,
+  src\KEYCE_KODER.App\Views\AiPanel.cs:348:            bool 
+ollamaAvailable = true)
+  src\KEYCE_KODER.App\Views\AiPanel.cs:349:        {
+  src\KEYCE_KODER.App\Views\AiPanel.cs:350:            
+_isRestoringConversationSettings = true;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:353:            {
+  src\KEYCE_KODER.App\Views\AiPanel.cs:354:                
+string previousSelection =
+> src\KEYCE_KODER.App\Views\AiPanel.cs:355:                    
+selectedModel
+  src\KEYCE_KODER.App\Views\AiPanel.cs:356:                    
+?? _modelSelector.SelectedItem as string
+> src\KEYCE_KODER.App\Views\AiPanel.cs:357:                    
+?? AppSettings.Current.AiModel;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:358:
+  src\KEYCE_KODER.App\Views\AiPanel.cs:359:                
+_modelSelector.Items.Clear();
+  src\KEYCE_KODER.App\Views\AiPanel.cs:360:
+  src\KEYCE_KODER.App\Views\AiPanel.cs:1095:        }
+  src\KEYCE_KODER.App\Views\AiPanel.cs:1096:
+> src\KEYCE_KODER.App\Views\AiPanel.cs:1097:        public 
+void RestoreConversationSettings(string model, AiMode mode)
+  src\KEYCE_KODER.App\Views\AiPanel.cs:1098:        {
+  src\KEYCE_KODER.App\Views\AiPanel.cs:1099:            
+_isRestoringConversationSettings = true;
+  src\KEYCE_KODER.App\Views\AiPanel.cs:1100:            try
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:882:        };
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:883:        
+foreach (var m in models) modelCombo.Items.Add(m);
+> src\KEYCE_KODER.App\Views\SettingsWindow.cs:884:        
+modelCombo.SelectedItem = models.FirstOrDefault(m => m == 
+_settings.AiModel) ?? models[0];
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:885:        
+modelCombo.SelectionChanged += (_, _) =>
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:886:        {
+> src\KEYCE_KODER.App\Views\SettingsWindow.cs:887:            
+if (modelCombo.SelectedItem is string m) _settings.AiModel = m;
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:888:        };
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:889:        
+_contentPanel.Children.Add(new TextBlock { Text = "Modèle IA 
+par défaut :", Foreground = Theme.Muted });
+  src\KEYCE_KODER.App\Views\SettingsWindow.cs:890:        
+_contentPanel.Children.Add(modelCombo);
+  src\KEYCE_KODER.App\MainWindow.cs:436:        
+_aiPanel.ModelsRefreshRequested += async () =>
+  src\KEYCE_KODER.App\MainWindow.cs:437:        {
+> src\KEYCE_KODER.App\MainWindow.cs:438:            await 
+RefreshAiModelsAsync();
+  src\KEYCE_KODER.App\MainWindow.cs:439:        };
+  src\KEYCE_KODER.App\MainWindow.cs:440:
+  src\KEYCE_KODER.App\MainWindow.cs:441:        
+_aiPanel.ClearRequested += () =>
+  src\KEYCE_KODER.App\MainWindow.cs:477:                
+restoredMode = AiMode.Ask;
+  src\KEYCE_KODER.App\MainWindow.cs:478:
+> src\KEYCE_KODER.App\MainWindow.cs:479:            
+_aiPanel.RestoreConversationSettings(selectedConv.Model, 
+restoredMode);
+  src\KEYCE_KODER.App\MainWindow.cs:480:
+  src\KEYCE_KODER.App\MainWindow.cs:481:            
+_aiHistory.Clear();
+  src\KEYCE_KODER.App\MainWindow.cs:482:            foreach 
+(var message in selectedConv.Messages)
+  src\KEYCE_KODER.App\MainWindow.cs:769:        {
+  src\KEYCE_KODER.App\MainWindow.cs:770:            Title = 
+"Nouvelle conversation",
+> src\KEYCE_KODER.App\MainWindow.cs:771:            Model = 
+AppSettings.Current.AiModel,
+  src\KEYCE_KODER.App\MainWindow.cs:772:            ActiveMode 
+= "Ask",
+  src\KEYCE_KODER.App\MainWindow.cs:773:            
+ContextSize = AppSettings.Current.AiContextSize,
+  src\KEYCE_KODER.App\MainWindow.cs:774:            
+HasCustomContextSize = false
+  src\KEYCE_KODER.App\MainWindow.cs:781:
+  src\KEYCE_KODER.App\MainWindow.cs:782:        // Revenir au 
+modèle par défaut et au mode Ask.
+> src\KEYCE_KODER.App\MainWindow.cs:783:        
+_aiPanel.RestoreConversationSettings(
+  src\KEYCE_KODER.App\MainWindow.cs:784:            
+_activeAiConversation.Model,
+  src\KEYCE_KODER.App\MainWindow.cs:785:            
+AiMode.Ask);
+  src\KEYCE_KODER.App\MainWindow.cs:786:    }
+  src\KEYCE_KODER.App\MainWindow.cs:802:            {
+  src\KEYCE_KODER.App\MainWindow.cs:803:                Title 
+= "Nouvelle conversation",
+> src\KEYCE_KODER.App\MainWindow.cs:804:                Model 
+= AppSettings.Current.AiModel,
+  src\KEYCE_KODER.App\MainWindow.cs:805:                
+ActiveMode = "Ask",
+  src\KEYCE_KODER.App\MainWindow.cs:806:                
+ThinkingEnabled = AppSettings.Current.AiThinkingEnabled,
+  src\KEYCE_KODER.App\MainWindow.cs:807:                
+ContextSize = AppSettings.Current.AiContextSize,
+  src\KEYCE_KODER.App\MainWindow.cs:819:            
+_aiPanel.ShowWelcomeMessage();
+  src\KEYCE_KODER.App\MainWindow.cs:820:
+> src\KEYCE_KODER.App\MainWindow.cs:821:            
+_aiPanel.RestoreConversationSettings(
+  src\KEYCE_KODER.App\MainWindow.cs:822:                
+_activeAiConversation.Model,
+  src\KEYCE_KODER.App\MainWindow.cs:823:                
+AiMode.Ask);
+  src\KEYCE_KODER.App\MainWindow.cs:824:
+  src\KEYCE_KODER.App\MainWindow.cs:847:            
+_activeAiConversation = new AiConversation
+  src\KEYCE_KODER.App\MainWindow.cs:848:            {
+> src\KEYCE_KODER.App\MainWindow.cs:849:                Model 
+= AppSettings.Current.AiModel,
+  src\KEYCE_KODER.App\MainWindow.cs:850:                
+ActiveMode = "Ask"
+  src\KEYCE_KODER.App\MainWindow.cs:851:            };
+  src\KEYCE_KODER.App\MainWindow.cs:852:
+  src\KEYCE_KODER.App\MainWindow.cs:857:            
+_aiPanel.ShowWelcomeMessage();
+  src\KEYCE_KODER.App\MainWindow.cs:858:
+> src\KEYCE_KODER.App\MainWindow.cs:859:            
+_aiPanel.RestoreConversationSettings(
+  src\KEYCE_KODER.App\MainWindow.cs:860:                
+_activeAiConversation.Model,
+  src\KEYCE_KODER.App\MainWindow.cs:861:                
+AiMode.Ask);
+  src\KEYCE_KODER.App\MainWindow.cs:862:        }
+  src\KEYCE_KODER.App\MainWindow.cs:1270:                
+  src\KEYCE_KODER.App\MainWindow.cs:1271:
+> src\KEYCE_KODER.App\MainWindow.cs:1272:                var 
+result = await _ollamaClient.SendChatAsync(
+  src\KEYCE_KODER.App\MainWindow.cs:1273:                    
+model,
+  src\KEYCE_KODER.App\MainWindow.cs:1274:                    
+requestMessages,
+  src\KEYCE_KODER.App\MainWindow.cs:1275:                    
+thinking,
+  src\KEYCE_KODER.App\MainWindow.cs:1572:    }
+  src\KEYCE_KODER.App\MainWindow.cs:1573:
+> src\KEYCE_KODER.App\MainWindow.cs:1574:    private async 
+Task RefreshAiModelsAsync()
+  src\KEYCE_KODER.App\MainWindow.cs:1575:    {
+  src\KEYCE_KODER.App\MainWindow.cs:1576:        if 
+(_aiPanel.IsGenerating)
+  src\KEYCE_KODER.App\MainWindow.cs:1577:            return;
+  src\KEYCE_KODER.App\MainWindow.cs:1585:            
+_aiPanel.SetAvailableModels(
+  src\KEYCE_KODER.App\MainWindow.cs:1586:                
+models,
+> src\KEYCE_KODER.App\MainWindow.cs:1587:                
+AppSettings.Current.AiModel,
+  src\KEYCE_KODER.App\MainWindow.cs:1588:                
+ollamaAvailable: models.Count > 0);
+  src\KEYCE_KODER.App\MainWindow.cs:1589:        }
+  src\KEYCE_KODER.App\MainWindow.cs:1590:        finally
+  src\KEYCE_KODER.App\MainWindow.cs:1675:        // Mettre à 
+jour la conversation active.
+  src\KEYCE_KODER.App\MainWindow.cs:1676:        
+_activeAiConversation.Messages = savedMessages;
+> src\KEYCE_KODER.App\MainWindow.cs:1677:        
+_activeAiConversation.Model = model;
+  src\KEYCE_KODER.App\MainWindow.cs:1678:        
+_activeAiConversation.ActiveMode = mode.ToString();
+  src\KEYCE_KODER.App\MainWindow.cs:1679:        
+_activeAiConversation.UpdatedAt = DateTimeOffset.UtcNow;
+  src\KEYCE_KODER.App\MainWindow.cs:1680:
+
+

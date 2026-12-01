@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
@@ -93,7 +93,7 @@ public class MainWindow : Window
     // Conversation actuellement ouverte.
     private AiConversation? _activeAiConversation;
 
-    private readonly Dictionary<string, TaskCompletionSource<bool>>
+    private readonly Dictionary<string, TaskCompletionSource<AiToolConfirmationDecision>>
         _pendingAiConfirmations = new();
 
     private Func<string?>? _getProjectRoot;
@@ -242,9 +242,10 @@ public class MainWindow : Window
         _aiToolRegistry.Register(new ListFilesTool());
         _aiToolRegistry.Register(new UpdateFileTool());
         _aiToolRegistry.Register(new DeleteFileTool());
+        _aiToolRegistry.Register(new ShellExecuteTool());
 
         // Moteur d'exécution avec confirmation utilisateur obligatoire.
-        _aiToolExecutor = new AiToolExecutor(
+        _aiToolExecutor = AiToolExecutor.WithDecisionHandler(
             _aiToolRegistry,
             ConfirmAiToolAsync);
 
@@ -401,12 +402,12 @@ public class MainWindow : Window
         _aiPanel.CloseRequested += () => SetAiPanelVisible(false);
         _aiPanel.ProposalAccepted += actionId =>
         {
-            ResolveAiConfirmation(actionId, true);
+            ResolveAiConfirmation(actionId, AiToolConfirmationDecision.Accepted);
         };
 
         _aiPanel.ProposalRejected += actionId =>
         {
-            ResolveAiConfirmation(actionId, false);
+            ResolveAiConfirmation(actionId, AiToolConfirmationDecision.Denied);
         };
 
         _aiPanel.StopRequested += () =>
@@ -926,7 +927,7 @@ public class MainWindow : Window
         }
     }
 
-    private async Task<bool> ConfirmAiToolAsync(
+    private async Task<AiToolConfirmationDecision> ConfirmAiToolAsync(
         AiToolDefinition definition,
         AiToolRequest request,
         CancellationToken cancellationToken)
@@ -939,7 +940,7 @@ public class MainWindow : Window
                 "Ce fichier est ouvert dans l'editeur et contient des modifications non enregistrees. Enregistrez-le avant de demander a l'Agent de le modifier.",
                 isError: true);
 
-            return false;
+            return AiToolConfirmationDecision.Denied;
         }
 
         string proposalId = Guid.NewGuid().ToString("N");
@@ -954,9 +955,11 @@ public class MainWindow : Window
         string proposalText =
             $"Operation demandee : {definition.Name}\n\n" +
             $"Description : {definition.Description}\n\n" +
-            $"Arguments exacts :\n{formattedArguments}";
+            (string.Equals(definition.Name, "shell_execute", StringComparison.OrdinalIgnoreCase)
+                ? BuildShellConfirmationText(request, formattedArguments)
+                : $"Arguments exacts :\n{formattedArguments}");
 
-        var completion = new TaskCompletionSource<bool>(
+        var completion = new TaskCompletionSource<AiToolConfirmationDecision>(
             TaskCreationOptions.RunContinuationsAsynchronously);
 
         _pendingAiConfirmations.Add(proposalId, completion);
@@ -974,14 +977,31 @@ public class MainWindow : Window
                 proposalId: proposalId);
 
             using var registration = cancellationToken.Register(
-                () => completion.TrySetCanceled(cancellationToken));
+                () =>
+                {
+                    completion.TrySetCanceled(cancellationToken);
+                    _aiPanel.RemoveConfirmationCard(proposalId);
+                });
 
-            bool approved = await completion.Task;
+            Task completedTask = await Task.WhenAny(
+                completion.Task,
+                Task.Delay(TimeSpan.FromSeconds(60), cancellationToken));
+
+            if (completedTask != completion.Task)
+            {
+                completion.TrySetResult(AiToolConfirmationDecision.Expired);
+                _aiPanel.RemoveConfirmationCard(proposalId);
+                _aiPanel.AddAssistantMessage(
+                    "La demande de confirmation a expiré après 60 secondes. L'opération n'a pas été exécutée.",
+                    isError: true);
+            }
+
+            AiToolConfirmationDecision decision = await completion.Task;
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (!approved)
-                return false;
+            if (decision != AiToolConfirmationDecision.Accepted)
+                return decision;
 
             // Deuxieme verification : le document a pu etre modifie
             // pendant que la demande de confirmation etait affichee.
@@ -991,10 +1011,10 @@ public class MainWindow : Window
                     "Le fichier a ete modifie dans l'editeur pendant la confirmation. Enregistrez vos modifications avant de recommencer.",
                     isError: true);
 
-                return false;
+                return AiToolConfirmationDecision.Denied;
             }
 
-            return true;
+            return AiToolConfirmationDecision.Accepted;
         }
         finally
         {
@@ -1003,14 +1023,56 @@ public class MainWindow : Window
     }
     private void ResolveAiConfirmation(
         string proposalId,
-        bool approved)
+        AiToolConfirmationDecision decision)
     {
         if (_pendingAiConfirmations.TryGetValue(
             proposalId,
             out var completion))
         {
-            completion.TrySetResult(approved);
+            completion.TrySetResult(decision);
         }
+    }
+
+
+    private static string BuildShellConfirmationText(
+        AiToolRequest request,
+        string formattedArguments)
+    {
+        string program = "(programme non fourni)";
+        var commandArguments = new List<string>();
+        string workingDirectory = ".";
+
+        if (request.Arguments.ValueKind == JsonValueKind.Object)
+        {
+            if (request.Arguments.TryGetProperty("program", out var programElement) &&
+                programElement.ValueKind == JsonValueKind.String)
+                program = programElement.GetString() ?? program;
+
+            if (request.Arguments.TryGetProperty("arguments", out var argumentsElement) &&
+                argumentsElement.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var argument in argumentsElement.EnumerateArray())
+                    if (argument.ValueKind == JsonValueKind.String)
+                        commandArguments.Add(argument.GetString() ?? string.Empty);
+            }
+
+            if (request.Arguments.TryGetProperty("working_directory", out var directoryElement) &&
+                directoryElement.ValueKind == JsonValueKind.String)
+                workingDirectory = directoryElement.GetString() ?? ".";
+        }
+
+        string Quote(string value) => value.Contains(' ') || value.Contains('"')
+            ? "\"" + value.Replace("\"", "\\\"", StringComparison.Ordinal) + "\""
+            : value;
+
+        string readableArguments = string.Join(" ", commandArguments.Select(Quote));
+        return $"Programme : {program}\n" +
+               $"Arguments : {(string.IsNullOrWhiteSpace(readableArguments) ? "(aucun)" : readableArguments)}\n" +
+               $"Dossier de travail : {workingDirectory}\n" +
+               $"Commande lisible : {Quote(program)} {readableArguments}\n" +
+               "Risques : le programme peut lire ou modifier des données accessibles à l'utilisateur. " +
+               "Aucun privilège administrateur n'est utilisé.\n\n" +
+               $"Arguments exacts :\n{formattedArguments}";
     }
 
 
@@ -1133,6 +1195,16 @@ public class MainWindow : Window
 
         if (mode == AiMode.Agent)
         {
+            if (!AgentModelCatalog.IsValidated(model))
+            {
+                _aiPanel.AddAssistantMessage(
+                    $"Le modèle « {model} » n'est pas validé pour les appels d'outils structurés en mode Agent. " +
+                    "Sélectionnez un modèle Qwen 3.5 validé.",
+                    isError: true);
+                _aiPanel.SetAssistantState(AssistantVisualState.Error);
+                return;
+            }
+
             string? projectRoot = _getProjectRoot?.Invoke();
 
             if (string.IsNullOrWhiteSpace(projectRoot) ||
@@ -1204,6 +1276,9 @@ public class MainWindow : Window
             string modeInstruction = mode == AiMode.Agent
                 ? "MODE AGENT : tu peux utiliser uniquement les outils fournis par l'application. " +
                   "Utilise les outils lorsque cela est nécessaire. " +
+                  "Créer un fichier ou un script signifie écrire son contenu avec create_file et ne signifie jamais l'exécuter. " +
+                  "Lire, modifier, lister, analyser et exécuter sont des intentions différentes : utilise l'outil correspondant. " +
+                  "N'invente jamais une commande, des arguments ou une action non précisée. Demande une précision si nécessaire. " +
                   "N'affirme jamais qu'un fichier a été créé, modifié, lu ou supprimé sans résultat positif de l'outil. " +
                   "Les opérations sensibles nécessitent une confirmation de l'utilisateur gérée par l'application. " +
                   "Si un outil échoue ou est refusé, tiens-en compte. " +

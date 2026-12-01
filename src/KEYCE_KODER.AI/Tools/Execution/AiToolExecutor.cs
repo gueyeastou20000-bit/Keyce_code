@@ -1,4 +1,4 @@
-﻿
+
 using KEYCE_KODER.AI.Tools.Contracts;
 
 namespace KEYCE_KODER.AI.Tools.Execution;
@@ -11,21 +11,46 @@ public sealed class AiToolExecutor
         AiToolDefinition,
         AiToolRequest,
         CancellationToken,
-        Task<bool>> _confirmationHandler;
+        Task<AiToolConfirmationDecision>> _confirmationHandler;
 
     public AiToolExecutor(
+        AiToolRegistry registry,
+            Func<
+            AiToolDefinition,
+            AiToolRequest,
+            CancellationToken,
+            Task<bool>> confirmationHandler)
+        : this(
+            registry,
+            async (definition, request, cancellationToken) =>
+                await confirmationHandler(definition, request, cancellationToken)
+                    ? AiToolConfirmationDecision.Accepted
+                    : AiToolConfirmationDecision.Denied)
+    {
+        ArgumentNullException.ThrowIfNull(confirmationHandler);
+    }
+
+    private AiToolExecutor(
         AiToolRegistry registry,
         Func<
             AiToolDefinition,
             AiToolRequest,
             CancellationToken,
-            Task<bool>> confirmationHandler)
+            Task<AiToolConfirmationDecision>> confirmationHandler)
     {
         _registry = registry ??
             throw new ArgumentNullException(nameof(registry));
 
         _confirmationHandler = confirmationHandler ??
             throw new ArgumentNullException(nameof(confirmationHandler));
+    }
+
+    public static AiToolExecutor WithDecisionHandler(
+        AiToolRegistry registry,
+        Func<AiToolDefinition, AiToolRequest, CancellationToken,
+            Task<AiToolConfirmationDecision>> confirmationHandler)
+    {
+        return new AiToolExecutor(registry, confirmationHandler);
     }
 
     public async Task<AiToolResult> ExecuteAsync(
@@ -51,19 +76,33 @@ public sealed class AiToolExecutor
 
             if (tool.Definition.RequiresConfirmation)
             {
-                bool approved = await _confirmationHandler(
+                AiToolConfirmationDecision decision = await _confirmationHandler(
                     tool.Definition,
                     request,
                     cancellationToken);
 
                 cancellationToken.ThrowIfCancellationRequested();
 
-                if (!approved)
+                if (decision != AiToolConfirmationDecision.Accepted)
                 {
+                    string errorCode = decision switch
+                    {
+                        AiToolConfirmationDecision.Expired => "confirmation_expired",
+                        AiToolConfirmationDecision.Cancelled => "confirmation_cancelled",
+                        _ => "confirmation_denied"
+                    };
+
+                    string message = decision switch
+                    {
+                        AiToolConfirmationDecision.Expired => "La confirmation a expiré. L'opération n'a pas été exécutée.",
+                        AiToolConfirmationDecision.Cancelled => "La confirmation a été annulée. L'opération n'a pas été exécutée.",
+                        _ => "L'utilisateur a refusé cette opération."
+                    };
+
                     return new AiToolResult(
                         false,
-                        "L'utilisateur a refusé cette opération.",
-                        "confirmation_denied");
+                        message,
+                        errorCode);
                 }
             }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,8 +14,8 @@ public class Sidebar : Border
     {
         Foreground = Theme.Muted,
         FontWeight = FontWeights.SemiBold,
-        FontSize = 11,
-        Margin = new Thickness(10, 10, 10, 6)
+        FontSize = 13,
+        Margin = new Thickness(10, 10, 10, 8)
     };
 
     private readonly ContentControl _content = new();
@@ -42,7 +42,7 @@ public class Sidebar : Border
 
     public Sidebar()
     {
-        Width = 220; // Largeur compacte pour maximiser l'espace de l'éditeur
+        Width = 250; // Largeur suffisante pour lire les noms de fichiers sans écraser l'éditeur
         Background = Theme.Sidebar;
         BorderBrush = Theme.Border;
         BorderThickness = new Thickness(0, 0, 1, 0);

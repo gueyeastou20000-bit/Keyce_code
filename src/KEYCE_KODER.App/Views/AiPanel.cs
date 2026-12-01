@@ -1,4 +1,4 @@
-﻿// AiPanel.cs – Panneau KEYCE IA : refonte visuelle + API complète pour MainWindow
+// AiPanel.cs – Panneau KEYCE IA : refonte visuelle + API complète pour MainWindow
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -59,6 +59,7 @@ namespace KEYCE_KODER.App.Views
         private readonly Button        _stopBtn           = new();
         private readonly DispatcherTimer _animTimer       = new() { Interval = TimeSpan.FromMilliseconds(350) };
         private readonly Button _refreshModelsBtn = new();
+        private readonly Dictionary<string, Action> _confirmationCardRemovers = new();
 
         // ── État interne ─────────────────────────────────────────────────────────
         private int    _dotCount;
@@ -905,6 +906,17 @@ namespace KEYCE_KODER.App.Views
 
                 var btnRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
                 var capturedId = proposalId;
+                bool confirmationResolved = false;
+
+                void ResolveOnce(Action resolver)
+                {
+                    if (confirmationResolved)
+                        return;
+
+                    confirmationResolved = true;
+                    resolver();
+                    RemoveConfirmationCard(capturedId);
+                }
 
                 var acceptBtn = new Button
                 {
@@ -923,7 +935,7 @@ namespace KEYCE_KODER.App.Views
                 {
                     acceptBtn.IsEnabled = false;
                     if (btnRow.Children.Count > 1 && btnRow.Children[1] is Button rb) rb.IsEnabled = false;
-                    ProposalAccepted?.Invoke(capturedId);
+                    ResolveOnce(() => ProposalAccepted?.Invoke(capturedId));
                 };
 
                 var rejectBtn = new Button
@@ -941,12 +953,17 @@ namespace KEYCE_KODER.App.Views
                 {
                     rejectBtn.IsEnabled = false;
                     if (btnRow.Children.Count > 0 && btnRow.Children[0] is Button ab) ab.IsEnabled = false;
-                    ProposalRejected?.Invoke(capturedId);
+                    ResolveOnce(() => ProposalRejected?.Invoke(capturedId));
                 };
 
                 btnRow.Children.Add(acceptBtn);
                 btnRow.Children.Add(rejectBtn);
                 propStack.Children.Add(btnRow);
+                _confirmationCardRemovers[capturedId] = () =>
+                {
+                    _chatMessages.Children.Remove(container);
+                    _confirmationCardRemovers.Remove(capturedId);
+                };
                 proposalBorder.Child = propStack;
                 stack.Children.Add(proposalBorder);
             }
@@ -974,6 +991,15 @@ namespace KEYCE_KODER.App.Views
             container.Child = stack;
             _chatMessages.Children.Add(container);
             _chatScroll.ScrollToEnd();
+        }
+
+        public void RemoveConfirmationCard(string proposalId)
+        {
+            if (string.IsNullOrWhiteSpace(proposalId))
+                return;
+
+            if (_confirmationCardRemovers.TryGetValue(proposalId, out var remove))
+                remove();
         }
 
         /// <summary>Affiche un message de l'utilisateur.</summary>
@@ -1125,6 +1151,7 @@ namespace KEYCE_KODER.App.Views
         public void ClearConversationMessages()
         {
             _chatMessages.Children.Clear();
+            _confirmationCardRemovers.Clear();
         }
 
         public void ShowWelcomeMessage()

@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -58,10 +59,11 @@ public class ExplorerView : DockPanel
         Background = Brushes.Transparent,
         BorderThickness = new Thickness(0),
         Foreground = Theme.Text,
-        Padding = new Thickness(2, 2, 2, 4)
+        Padding = new Thickness(0, 4, 4, 8)
     };
 
     private string? _currentPath;
+    private readonly HashSet<string> _loadingPaths = new(StringComparer.OrdinalIgnoreCase);
 
     public string? CurrentPath => _currentPath;
 
@@ -73,14 +75,15 @@ public class ExplorerView : DockPanel
         var openButton = new Button
         {
             Content = "Ouvrir un dossier",
-            Padding = new Thickness(8, 5, 8, 5),
+            Padding = new Thickness(8, 6, 8, 6),
             Margin = new Thickness(0, 0, 4, 0),
             Foreground = Theme.Text,
             Background = Theme.Surface,
             BorderBrush = Theme.Border,
             BorderThickness = new Thickness(1),
             Cursor = Cursors.Hand,
-            FontSize = 11
+            FontSize = 12,
+            MinHeight = 30
         };
 
         openButton.Click += (_, _) => ChooseFolder();
@@ -89,8 +92,8 @@ public class ExplorerView : DockPanel
         {
             Content = SvgIconFactory.Create("refresh", 12),
             ToolTip = "Actualiser l'explorateur",
-            Width = 22,
-            Height = 22,
+            Width = 24,
+            Height = 24,
             Padding = new Thickness(0),
             Background = Brushes.Transparent,
             Foreground = Theme.Muted,
@@ -98,7 +101,7 @@ public class ExplorerView : DockPanel
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             Cursor = Cursors.Hand,
-            Margin = new Thickness(4, 0, 0, 0)
+            Margin = new Thickness(6, 0, 0, 0)
         };
 
         refreshButton.MouseEnter += (_, _) => refreshButton.Background = Theme.SurfaceHover;
@@ -107,7 +110,7 @@ public class ExplorerView : DockPanel
 
         var header = new DockPanel
         {
-            Margin = new Thickness(8, 2, 8, 6),
+            Margin = new Thickness(8, 2, 8, 8),
             VerticalAlignment = VerticalAlignment.Center
         };
 
@@ -134,7 +137,7 @@ public class ExplorerView : DockPanel
             new RoutedEventHandler(OnItemExpanded));
     }
 
-    private static StackPanel CreateHeader(string text, string icon)
+    private static StackPanel CreateHeader(string text, string icon, bool emphasize = false)
     {
         var panel = new StackPanel
         {
@@ -142,8 +145,11 @@ public class ExplorerView : DockPanel
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        panel.Children.Add(SvgIconFactory.Create(icon, 14));
-        panel.Children.Add(CreateLabel(text));
+        panel.Children.Add(SvgIconFactory.Create(icon, 16));
+        panel.Children.Add(CreateLabel(
+            text,
+            emphasize ? 14 : 13,
+            emphasize ? FontWeights.SemiBold : FontWeights.Normal));
 
         return panel;
     }
@@ -170,9 +176,9 @@ public class ExplorerView : DockPanel
         {
             Text = badge.Label,
             Foreground = new SolidColorBrush(badge.Color),
-            FontSize = 9,
+            FontSize = 10,
             FontWeight = FontWeights.Bold,
-            Width = 18,
+            Width = 22,
             TextAlignment = TextAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         });
@@ -181,12 +187,16 @@ public class ExplorerView : DockPanel
         return panel;
     }
 
-    private static TextBlock CreateLabel(string text) => new()
+    private static TextBlock CreateLabel(
+        string text,
+        double fontSize = 13,
+        FontWeight? fontWeight = null) => new()
     {
         Text = text,
         Foreground = Theme.Text,
-        FontSize = 11,
-        Margin = new Thickness(6, 1, 0, 1),
+        FontSize = fontSize,
+        FontWeight = fontWeight ?? FontWeights.Normal,
+        Margin = new Thickness(5, 1, 0, 1),
         VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -225,16 +235,17 @@ public class ExplorerView : DockPanel
             OpenFolder(dialog.FolderName);
     }
 
-    private static TreeViewItem CreateNode(string path, bool isDirectory)
+    private static TreeViewItem CreateNode(string path, bool isDirectory, int depth = 0)
     {
         var node = new TreeViewItem
         {
             Header = isDirectory
-                ? CreateHeader(Path.GetFileName(path), "folder")
+                ? CreateHeader(Path.GetFileName(path), "folder", depth == 0)
                 : CreateFileHeader(path),
             Tag = path,
             Foreground = Theme.Text,
-            Padding = new Thickness(2, 2, 4, 2)
+            Padding = new Thickness(0, 2, 4, 2),
+            Margin = new Thickness(depth > 0 ? -2 : 0, 0, 0, 0)
         };
 
         if (isDirectory)
@@ -243,7 +254,7 @@ public class ExplorerView : DockPanel
         return node;
     }
 
-    private static void OnItemExpanded(object sender, RoutedEventArgs e)
+    private async void OnItemExpanded(object sender, RoutedEventArgs e)
     {
         if (e.OriginalSource is not TreeViewItem item ||
             item.Tag is not string path ||
@@ -259,22 +270,30 @@ public class ExplorerView : DockPanel
             return;
         }
 
+        var view = sender as DependencyObject;
+        var explorer = FindExplorer(view);
+
+        if (explorer is null || !explorer._loadingPaths.Add(path))
+            return;
+
         item.Items.Clear();
+        item.Items.Add(new TreeViewItem
+        {
+            Header = CreateLabel("Chargement..."),
+            IsEnabled = false
+        });
 
         try
         {
-            foreach (var dir in Directory.GetDirectories(path)
-                .OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
-            {
-                if (!Ignored.Contains(Path.GetFileName(dir)))
-                    item.Items.Add(CreateNode(dir, isDirectory: true));
-            }
+            var entries = await Task.Run(() => ReadEntries(path));
+            item.Items.Clear();
 
-            foreach (var file in Directory.GetFiles(path)
-                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-            {
-                item.Items.Add(CreateNode(file, isDirectory: false));
-            }
+            int depth = GetDepth(item);
+            foreach (var dir in entries.Directories)
+                item.Items.Add(CreateNode(dir, isDirectory: true, depth + 1));
+
+            foreach (var file in entries.Files)
+                item.Items.Add(CreateNode(file, isDirectory: false, depth + 1));
         }
         catch (Exception ex) when (
             ex is UnauthorizedAccessException or
@@ -287,5 +306,44 @@ public class ExplorerView : DockPanel
                 IsEnabled = false
             });
         }
+        finally
+        {
+            explorer._loadingPaths.Remove(path);
+        }
+    }
+
+    private static (List<string> Directories, List<string> Files) ReadEntries(string path)
+    {
+        var directories = Directory.GetDirectories(path)
+            .Where(d => !Ignored.Contains(Path.GetFileName(d)))
+            .OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        var files = Directory.GetFiles(path)
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        return (directories, files);
+    }
+
+    private static ExplorerView? FindExplorer(DependencyObject? current)
+    {
+        while (current is not null && current is not ExplorerView)
+            current = LogicalTreeHelper.GetParent(current);
+
+        return current as ExplorerView;
+    }
+
+    private static int GetDepth(TreeViewItem item)
+    {
+        int depth = 0;
+        DependencyObject? parent = item.Parent;
+        while (parent is TreeViewItem parentItem)
+        {
+            depth++;
+            parent = parentItem.Parent;
+        }
+
+        return depth;
     }
 }
